@@ -8,7 +8,7 @@
 
 Nếu bạn chỉ muốn sử dụng app trên bất kỳ máy Windows nào mà **không cần cài đặt Python hay môi trường lập trình**:
 
-👉 Tải file zip dựng sẵn tại: **[GitHub Releases - ScreenCam Lite v1.0.0](https://github.com/chuongnd89-jpg/screen-cam-lite/releases)**
+👉 Tải file zip dựng sẵn tại: **[GitHub Releases - ScreenCam Lite v1.1.1](https://github.com/chuongnd89-jpg/screen-cam-lite/releases/tag/v1.1.1)**
 1. Tải file `ScreenCamLite-Win64.zip`.
 2. Giải nén vào một thư mục bất kỳ.
 3. Click đúp vào `ScreenCamLite.exe` để sử dụng ngay!
