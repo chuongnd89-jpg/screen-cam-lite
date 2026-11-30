@@ -601,10 +601,11 @@ class RecorderSession:
                 creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
                 concat_res = subprocess.run(
                     [
-                        self.ffmpeg, "-hide_banner", "-y",
+                        self.ffmpeg, "-nostdin", "-hide_banner", "-y",
                         "-f", "concat", "-safe", "0",
                         "-i", list_file, "-c", "copy", "-movflags", "+faststart", out_path,
                     ],
+                    stdin=subprocess.DEVNULL,
                     capture_output=True,
                     text=True,
                     encoding="utf-8",

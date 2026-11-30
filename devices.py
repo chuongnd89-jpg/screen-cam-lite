@@ -1,9 +1,12 @@
 import ctypes
+import logging
 import os
 import re
 import subprocess
 import sys
 import mss
+
+logger = logging.getLogger("ScreenCamLite.devices")
 
 
 def get_base_dir() -> str:
@@ -131,16 +134,24 @@ def list_dshow_cameras(ffmpeg_path: str = None):
     try:
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         res = subprocess.run(
-            [ff, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"],
+            [ff, "-nostdin", "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=6,
+            timeout=30,
             creationflags=creationflags,
         )
         lines = (res.stderr or "").splitlines()
+    except subprocess.TimeoutExpired as exc:
+        partial = (exc.stderr or "")
+        if isinstance(partial, bytes):
+            partial = partial.decode("utf-8", errors="replace")
+        logger.error("Timeout listing dshow cameras after 30s (ffmpeg=%s). Partial stderr: %s", ff, partial[-500:])
+        return []
     except Exception:
+        logger.exception("Failed to list dshow cameras (ffmpeg=%s)", ff)
         return []
 
     cameras = []
@@ -148,6 +159,16 @@ def list_dshow_cameras(ffmpeg_path: str = None):
         m = re.search(r'"([^"]+)"\s+\(video\)', line)
         if m:
             cameras.append({"index": len(cameras), "name": m.group(1)})
+
+    if not cameras:
+        logger.warning(
+            "No dshow cameras found (rc=%s, ffmpeg=%s). stderr:\n%s",
+            res.returncode,
+            ff,
+            (res.stderr or "").strip(),
+        )
+    else:
+        logger.info("Found %d dshow camera(s): %s", len(cameras), [c["name"] for c in cameras])
     return cameras
 
 
@@ -169,13 +190,14 @@ def detect_best_encoder(ffmpeg_path: str = None) -> dict:
     for t in tests:
         try:
             r = subprocess.run(
-                [ff, "-hide_banner", "-y", *t["args"]],
+                [ff, "-nostdin", "-hide_banner", "-y", *t["args"]],
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
-                timeout=5,
+                timeout=10,
                 creationflags=creationflags,
             )
             if r.returncode == 0:
                 return {"codec": t["name"], "label": t["label"]}
         except Exception:
-            pass
+            logger.debug("Encoder probe failed for %s", t["name"], exc_info=True)
     return {"codec": "libx264", "label": "x264 (CPU nhẹ)"}
