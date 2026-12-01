@@ -149,6 +149,47 @@ class RecorderSession:
         self._latest_live_img = None
         self._last_proc_stop_at = 0.0
         self._job_handle = _create_kill_on_close_job()
+        self._supports_input_tqs = None
+
+    def _check_input_tqs_supported(self) -> bool:
+        """Probes once whether this FFmpeg binary accepts -thread_queue_size as an input option."""
+        if self._supports_input_tqs is not None:
+            return self._supports_input_tqs
+        try:
+            creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            res = subprocess.run(
+                [
+                    self.ffmpeg, "-nostdin", "-hide_banner",
+                    "-thread_queue_size", "512",
+                    "-f", "lavfi", "-i", "color=c=black:s=64x64:d=0.05:r=20",
+                    "-f", "null", "-",
+                ],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=5,
+                creationflags=creationflags,
+            )
+            if res.returncode == 0:
+                self._supports_input_tqs = True
+            elif "thread_queue_size" in (res.stderr or ""):
+                logger.warning(
+                    "FFmpeg (%s) rejects -thread_queue_size on inputs; disabling it. stderr: %s",
+                    self.ffmpeg,
+                    (res.stderr or "").strip()[-300:],
+                )
+                self._supports_input_tqs = False
+            else:
+                self._supports_input_tqs = True
+        except Exception:
+            logger.debug("Input thread_queue_size probe failed; defaulting to True", exc_info=True)
+            self._supports_input_tqs = True
+        return self._supports_input_tqs
+
+    def _tqs_args(self) -> list:
+        return ["-thread_queue_size", "512"] if self._check_input_tqs_supported() else []
 
     def pop_live_frame(self):
         with self._live_lock:
@@ -187,12 +228,12 @@ class RecorderSession:
     def _screen_input_args(self, cfg: dict) -> list:
         src = cfg["source"]
         fps = str(cfg["fps"])
+        tqs = self._tqs_args()
         if src["kind"] == "window":
-            return ["-thread_queue_size", "512", "-f", "gdigrab", "-framerate", fps, "-draw_mouse", "1", "-i", f"title={src['title']}"]
+            return [*tqs, "-f", "gdigrab", "-framerate", fps, "-draw_mouse", "1", "-i", f"title={src['title']}"]
         x, y, w, h = self._clamped_region(src)
         return [
-            "-thread_queue_size",
-            "512",
+            *tqs,
             "-f",
             "gdigrab",
             "-framerate",
@@ -213,8 +254,7 @@ class RecorderSession:
         cam_fps = str(min(30, int(cfg["fps"])))
         cam_name = cfg["camera_name"]
         return [
-            "-thread_queue_size",
-            "512",
+            *self._tqs_args(),
             "-f",
             "dshow",
             "-rtbufsize",
@@ -281,7 +321,7 @@ class RecorderSession:
         enc_args = self._encoder_args(cfg["quality"])
         aud_args = ["-c:a", "aac", "-b:a", "128k"]
         audio_in = [
-            "-thread_queue_size", "512",
+            *self._tqs_args(),
             "-f", "s16le", "-ar", "48000", "-ac", "2",
             "-i", f"tcp://127.0.0.1:{audio_port}",
         ]

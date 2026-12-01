@@ -36,8 +36,8 @@ if not exist "bin\ffmpeg.exe" (
             goto ffmpeg_ready
         )
     )
-    echo Dang tu dong tai FFmpeg tu GitHub...
-    powershell -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Write-Host 'Dang tai FFmpeg...'; (New-Object System.Net.WebClient).DownloadFile('https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip', 'bin\ffmpeg.zip'); Write-Host 'Dang giai nen...'; Expand-Archive -Path 'bin\ffmpeg.zip' -DestinationPath 'bin\temp'; Move-Item 'bin\temp\*\bin\ffmpeg.exe' 'bin\ffmpeg.exe'; Remove-Item -Recurse -Force 'bin\temp', 'bin\ffmpeg.zip'"
+    echo Dang tu dong tai FFmpeg ban on dinh (release)...
+    powershell -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Write-Host 'Dang tai FFmpeg...'; (New-Object System.Net.WebClient).DownloadFile('https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip', 'bin\ffmpeg.zip'); Write-Host 'Dang giai nen...'; Expand-Archive -Path 'bin\ffmpeg.zip' -DestinationPath 'bin\temp'; Move-Item 'bin\temp\*\bin\ffmpeg.exe' 'bin\ffmpeg.exe'; Remove-Item -Recurse -Force 'bin\temp', 'bin\ffmpeg.zip'"
 )
 
 :ffmpeg_ready
